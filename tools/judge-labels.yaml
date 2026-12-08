@@ -1,0 +1,26 @@
+# Delegation judge labels. The judge (the local lane, thinking off) answers ONE word per
+# request: an executor `word` below, or `judgment`. Edit the phrases here, never in code. `kind` = `delegate submit --kind`.
+executor:
+  - word: code
+    kind: code-new
+    label: write or change program code
+  - word: prose
+    kind: prose-longform
+    label: draft prose, marketing copy or a report
+  - word: research
+    kind: research-register
+    label: research a topic across several web pages
+  - word: transform
+    kind: transform
+    label: bulk transform or rewrite many files or rows
+  - word: triage
+    kind: triage
+    label: read a big log or data dump to pull facts
+judgment:
+  - label: decide or choose between options
+  - label: review or verify an output
+  - label: diagnose why something is broken
+  - label: answer a question from what is already known
+  - label: plan or design an approach
+  - label: make a small fix of a line or two
+  - label: session bookkeeping, memory or tracker update

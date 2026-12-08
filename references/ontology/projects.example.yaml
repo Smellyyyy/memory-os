@@ -1,0 +1,33 @@
+# Ontology: project records. Rename to projects.yaml. One record per Claude Code project; the head
+# project is `admin`. Update on every project create, rename or retire (rule 10), then lint.
+projects:
+- id: admin
+  path: C:/Users/you/projects/admin
+  purpose: Head project. Holds the map (registries, gate rules, shared tools), never the content.
+  memory-store: C--Users-you-projects-admin
+  tracker: NEXT_SESSION.md
+  ontology: null
+  rules: []
+  status: active
+  doc: docs/how-it-fits.md
+  last-verified: 2026-10-24
+- id: web-marketing
+  path: C:/Users/you/projects/web
+  purpose: Website, SEO, ads, business profile, reviews, blog, social for the company.
+  memory-store: C--Users-you-projects-web
+  tracker: NEXT_SESSION.md
+  ontology: null
+  rules: [no-phi-in-public-copy]
+  status: active
+  doc: null
+  last-verified: 2026-10-24
+- id: back-office
+  path: C:/Users/you/projects/back-office
+  purpose: Payroll, bookkeeping, HR, billing and claims, the accountant hand-off.
+  memory-store: C--Users-you-projects-back-office
+  tracker: NEXT_SESSION.md
+  ontology: null
+  rules: [no-phi-in-public-copy]
+  status: parked
+  doc: null
+  last-verified: 2026-10-24

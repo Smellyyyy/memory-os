@@ -1,0 +1,8 @@
+#!/bin/sh
+# PreToolUse hook for the Agent (subagent dispatch) tool.
+#
+# Reads the Claude Code hook JSON on stdin, recalls on tool_input.prompt and
+# writes a PreToolUse envelope carrying hookSpecificOutput.additionalContext and
+# NO permissionDecision -- context is injected, the dispatch is never blocked.
+# Fail-open: exit 0 with no output on any error.
+exec "$(dirname "$0")/../.venv/bin/python" -m kb recall --agent-hook "$@"

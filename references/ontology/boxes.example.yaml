@@ -1,0 +1,13 @@
+# Ontology: box records. Rename to boxes.yaml. One record per machine.
+boxes:
+- id: my-laptop
+  os: windows
+  cpu: null
+  ram: null
+  gpus: []
+  endpoints: {}
+  services: [delegate-queue, kb-timer]
+  rules: []
+  status: live
+  doc: null
+  last-verified: 2026-10-24

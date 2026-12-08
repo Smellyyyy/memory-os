@@ -1,0 +1,96 @@
+# Global gate rules. Loaded by tools/hook_gate_dispatcher.py in file-name order, global before
+# project (<project>/.claude/gates/*.yaml); a later rule with the same id replaces the earlier one.
+# Unknown keys fail the whole file: run `python tools/hook_gate_dispatcher.py --selfcheck` after
+# every edit. `strikes` carries the dated history that made each rule exist (rule 11). The strikes
+# below are from the source install; replace them with your own as you earn them, and delete any
+# row you do not want (rule 14) rather than leaving it off.
+
+- id: kill-by-pattern
+  event: PreToolUse
+  tool: Bash
+  match:
+    # runs over the command with heredoc bodies and quoted strings stripped, so a heredoc that
+    # only mentions the words is data, not a kill
+    command: '\bpkill\s+(-\S*\s+)*-f\b|\bkill\s+.*\$\(\s*pgrep\s+(-\S*\s+)*-f\b|\bkillall\b'
+  check: {type: signature}
+  verdict: deny
+  shadow: false
+  message: "Pattern-driven kill (pkill -f / kill $(pgrep -f) / killall). Kill by PID, or stop the unit/task by name."
+  strikes:
+    - "source install 2026-09-01: pattern kills took the session shell down three times (the pattern text sat in a heredoc of the same command)"
+    - "source install 2026-09-01: `pkill -f <name>` killed an unrelated helper that had the name in its argv"
+
+- id: research-calls
+  event: PreToolUse
+  tool: 'WebFetch|WebSearch'
+  check: {type: counter, name: research_calls, threshold: 3}
+  verdict: deny
+  shadow: false
+  message: "More than 3 research calls this session. Route the rest through `delegate submit --kind research-register` and review its register."
+  strikes:
+    - "source install 2026-09-18: the session kept doing research rounds itself and hand-writing fact records"
+
+- id: repeat-edit
+  event: PreToolUse
+  tool: 'Write|Edit|Bash'
+  match:
+    path: '\.(py|sh|bash|js|mjs|cjs|jsx|ts|tsx|svelte|vue|rs|css|scss|less|toml|php|rb|pl|ps1|go|c|cpp|h|hpp|java|kt|swift|sql|lua)$'
+    not_path: '(/\.claude/projects/[^/]+/memory/|/delegate/)'
+  check: {type: counter, name: code_edits, key: file, threshold: 2}
+  verdict: deny
+  shadow: true
+  message: "Third hand edit of this code file this session. The first attempt already showed what is wrong; write it into a brief and `delegate submit --kind code-patch --out <path>`."
+  strikes:
+    - "source install 2026-09-30: the supervisor patched the same executor-owned script five times in one session with small heredocs"
+    - "source install 2026-10-21: back to shadow; two tickets to strip 40 lines of dead code cost more than the hand edit"
+
+- id: many-small-edits
+  event: PreToolUse
+  tool: 'Write|Edit|Bash'
+  match:
+    path: '\.(py|sh|bash|js|mjs|cjs|jsx|ts|tsx|svelte|vue|rs|css|scss|less|toml|php|rb|pl|ps1|go|c|cpp|h|hpp|java|kt|swift|sql|lua)$'
+    not_path: '(/\.claude/projects/[^/]+/memory/|/delegate/)'
+  check: {type: counter, name: code_files, key: file, distinct: true, threshold: 2}
+  verdict: deny
+  shadow: false
+  message: "Third distinct code file hand-edited this session. A change that touches a second file is executor work: from here each further file is a `delegate submit --kind code-patch --out <path>` ticket (one ticket per file, exact old->new text in the brief)."
+  strikes:
+    - "source install 2026-09-30: about ten small hand edits across nine files, each a first edit of its file, so no other rule fired"
+
+- id: big-read
+  event: PreToolUse
+  tool: Read
+  match:
+    min_file_bytes: 16384
+  check: {type: signature}
+  verdict: deny
+  shadow: true
+  message: "Read a slice with offset/limit or sed -n, or send the file to a reviewer ticket; whole-file reads were 72.6% of re-read context when measured."
+  strikes:
+    - "source install 2026-10-07 measured: whole-file reads were 72.6% of re-read context"
+
+- id: inline-script
+  event: PreToolUse
+  tool: Bash
+  match:
+    command: '\b(python3?|node)\s+-(\s|$)|\b(python3?|node)\s+-c\b'
+    min_bytes: 600
+  check: {type: signature}
+  verdict: deny
+  shadow: true
+  message: "Inline program over 600 B: a splice, merge or probe script is executor work. Brief it (`delegate submit --kind code-new --out .tmp/<job>/<name>.py`) and run the output, or run an existing tools/ script by name."
+  strikes:
+    - "source install 2026-10-07: a 1.3 KB python heredoc merged lane-written CSS and markup into a live site; no byte rule saw it"
+
+- id: delegate-queue-raw-restart
+  event: PreToolUse
+  tool: Bash
+  match:
+    command: '\bsystemctl\s+--user\s+(restart|stop)\s+delegate-queue\b|\bschtasks\b.*\b(/end|/delete)\b.*delegate-queue'
+  check: {type: signature}
+  verdict: deny
+  shadow: false
+  message: "A raw restart/stop of delegate-queue kills every running ticket. Use `delegate restart [--wait N]`: it refuses while anything runs."
+  strikes:
+    - "source install 2026-10-07: a raw restart orphaned the running ticket"
+    - "source install 2026-10-22: a raw restart killed two of another session's running tickets mid-generation"

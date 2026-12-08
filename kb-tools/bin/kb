@@ -1,0 +1,7 @@
+#!/bin/sh
+here="$(dirname "$0")/.."
+# Windows venvs (Git Bash) keep the interpreter under Scripts/.
+if [ -x "$here/.venv/Scripts/python.exe" ]; then
+  exec "$here/.venv/Scripts/python.exe" -m kb "$@"
+fi
+exec "$here/.venv/bin/python" -m kb "$@"

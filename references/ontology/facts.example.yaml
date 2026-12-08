@@ -1,0 +1,8 @@
+# Ontology: fact records. Rename to facts.yaml. The shared-facts registry: a fact is shared if it
+# names a vendor, API, service, box, or another project's tool. Memory keeps only the id.
+facts:
+- id: payroll-vendor-api-ids-are-strings-2026-10-24
+  text: The payroll vendor API returns every id as a string; a numeric compare silently matches nothing.
+  about: [payroll-vendor]
+  source: back-office session 2026-10-24, tools/payroll_sync.py dry run
+  last-verified: 2026-10-24

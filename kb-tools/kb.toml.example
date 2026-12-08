@@ -1,0 +1,233 @@
+# kb.toml
+# Config lookup order: $KB_CONFIG -> ~/.config/kb/kb.toml -> built-in defaults.
+# The values below ARE the built-in defaults, with ONE exception: [head] ships
+# empty in the code and is filled in here as a worked example. The names in it
+# ("Admin") are placeholders -- edit them, or delete the whole [head] block if
+# this machine has no head project.
+# Paths accept ~ and $VAR. A list here replaces the default list, it does not append.
+
+[stores]
+# Glob patterns. Every directory match is one store; its whole tree is indexed.
+roots = [
+  "~/.claude/projects/*/memory",
+  "~/claude-home/projects/*",
+]
+# fnmatch patterns against absolute paths. A directory match prunes the subtree.
+exclude = [
+  "*/.git",
+  "*/node_modules",
+  "*/__pycache__",
+  "*/.venv",
+  "*/venv",
+  "*/.proposals",
+  "*/projects/*-AppData-Local-Temp-*",
+  "*/projects/*claude-tmp-*",
+  "*/_trash-*",
+]
+max_file_bytes = 2097152
+# Store LABELS (files.store) that hygiene reports skip: `kb lint` runs no
+# per-store checks for them and `kb consolidate` never compares their files.
+# Search and recall keep indexing them; only the reports are quieted.
+report_exclude = []
+
+[head]
+# The project that owns the machine-wide registries. NOT a default: the shipped
+# DEFAULTS leave all four keys empty, and while `path` is empty the registry,
+# the references glob and the head tree files are all skipped -- the index is
+# then the store files alone. The values below are a worked example; replace
+# them with this machine's head project.
+name = "Admin"
+path = "~/Admin"
+registry = "~/Admin/references/project-registry.md"
+references_glob = "~/Admin/references/*.md"
+
+[projects]
+# Harvested from every project listed in head.registry, relative to its path.
+tree_files = ["CLAUDE.md", "NEXT_SESSION.md", "rules.md"]
+tree_globs = ["references/*.md", "docs/*.md"]
+
+[schema]
+index_basenames = ["MEMORY.md", "ARCHIVE.md", "RULES.md", "ANSWERS.md"]
+answers_basename = "ANSWERS.md"
+
+[index]
+path = "~/.cache/kb/index.sqlite"
+lock_path = "~/.cache/kb/index.lock"
+chunk_target_words = 220
+chunk_max_words = 300
+chunk_min_words = 60
+# The default below is fp32 MiniLM: fast everywhere, 384-dim. fp32 matmul has a
+# fast path on every x86 CPU, so this default needs no hardware check.
+# On a CPU WITH VNNI the int8-quantised `BAAI/bge-small-en-v1.5` is an option --
+# it is smaller, and int8 matmul only has a fast path where VNNI is present:
+#   grep -o -m1 -E 'avx512_vnni|avx_vnni' /proc/cpuinfo
+#   a match     -> int8 is available to you; also 384-dim, so embed_dim below
+#                  stays as it is:
+#                    embed_model = "BAAI/bge-small-en-v1.5"
+#   no match    -> keep the fp32 default; int8 here runs at about 3 chunks/s.
+# `kb index --status` shows the CPU as `cpu_vnni` (and the model as
+# `embed_model_quantised`); `kb index` warns when they disagree.
+# Changing the model invalidates every stored vector: the next `kb index`
+# rebuilds them automatically, costing minutes per thousand chunks. A model of
+# a different width needs embed_dim changed with it.
+embed_model = "sentence-transformers/all-MiniLM-L6-v2"
+embed_dim = 384
+embed_cache_dir = "~/.cache/kb/models"
+
+[recall]
+max_pointers = 8
+max_bytes = 1000
+snippet_chars = 110
+bm25_candidates = 20
+semantic_candidates = 12
+# Candidate floor for the cosine list, NOT a confidence gate. Lowered from 0.55
+# on 2026-08-28: measured on THIS index with fp32 all-MiniLM-L6-v2 a correct
+# hit scores 0.39-0.68 and a contentless prompt tops out near 0.33, so 0.55
+# admitted nothing at all and fusion was silently running on BM25 + graph only.
+semantic_min_score = 0.30
+graph_candidates = 12
+graph_seeds = 3
+graph_hops = 2
+# Lowered from the textbook 60 on 2026-08-28. RRF's k damps rank differences;
+# at 60 the gap between cosine rank 1 and cosine rank 12 is 1/61 vs 1/72, so a
+# barely-above-floor candidate scored almost as high as the best hit and the
+# fused order was decided by noise. Standard RRF assumes many long lists; this
+# has three short ones. Measured over a 7-project prompt battery, k=10 moved the
+# correct file to rank 1 on 6 of 7 (at k=60 the registry file that answers
+# "how does the NAS backup work" was not even in the top 3).
+rrf_k = 10
+# Per-list RRF weights, in list order: BM25, cosine, graph, record-id. Equal weights let a
+# generic keyword ("summary", "calls") drag a shelf of unrelated files past the
+# one file the prompt is actually about, and the graph list inherits the error
+# because its seeds come from the BM25 head. Cosine is the list that knows what
+# the prompt is ABOUT, so it is weighted up and the derived graph down.
+# Test case that drove this: a prompt asking for "a summary of yesterday's
+# calls" for one client ranked two unrelated invoice/account files above that
+# client's own fact file.
+rrf_weight_bm25 = 1.0
+rrf_weight_semantic = 2.0
+rrf_weight_graph = 0.6
+# Fourth list (recall.id_list): registry records whose id the prompt names.
+# Heaviest on purpose: a record named by its id IS the answer to the prompt,
+# while prose that merely mentions the words is at best a neighbourhood hint.
+rrf_weight_id = 3.0
+id_candidates = 8
+answer_max_bytes = 400
+min_prompt_words = 4
+scope_match_terms = 2
+max_query_terms = 8
+session_dir = "~/.cache/kb/sessions"
+session_marker_days = 7
+recall_log = "~/.cache/kb/recall-log.tsv"
+recall_log_max_bytes = 204800
+recall_log_keep_lines = 1000
+refresh_after_hours = 24
+refresh_budget_seconds = 2.0
+# --- every-prompt recall (added 2026-08-28) ------------------------------
+# "every-prompt": the first prompt of a session emits the full block; every
+#   later prompt runs recall again and emits only the hits whose cosine clears
+#   followup_min_semantic.
+# "first-prompt": the legacy one shot per session, silent after it.
+hook_mode = "every-prompt"
+# Emission gate for prompts after the first. Deliberately LOW: a
+# false-positive pointer costs ~200 tokens, a MISS costs a
+# redundant probe agent or a re-derivation, so this errs toward firing. 0.30 is
+# the same value as semantic_min_score, i.e. "emit whenever the cosine list
+# found anything at all". Measured on this index: correct topical hits
+# 0.39-0.68; "sounds good, go ahead and commit that" 0.24, "no that is wrong,
+# try the other approach instead" 0.17, "what do you think about that idea"
+# 0.20 -- all silent. The trivial turns ("ok thanks", "yes do it", "please fix
+# that") never reach the cosine at all: followup_min_prompt_words stops them.
+followup_min_semantic = 0.30
+followup_min_prompt_words = 5
+followup_max_pointers = 5
+followup_max_bytes = 1500
+# PreToolUse on the Agent tool is UNCONDITIONAL -- no cosine gate, no word gate.
+# A dispatch is expensive enough that always paying ~1.5 KB of pointers to
+# sometimes avoid one is the cheap side of the trade.
+agent_max_pointers = 5
+agent_max_bytes = 1500
+
+[lint]
+bloat_line_chars = 500
+bloat_file_bytes = 16384
+decay_days = 60
+overlap_max_age_days = 7
+# UNSHARED: the vendor / API / service / box names that make a fact SHARED --
+# a fact more than one project will want, so a registry matched by
+# head.references_glob has to point at the file. The check fires on a tier 1
+# fact file that names one of these and that no registry cites, and it is
+# report-only (a warning class, never a failure).
+# Ships EMPTY, which turns the check off: the list is per-machine. Seed it from
+# the rows of this machine's shared-facts registry and keep the two in step.
+#   shared_terms = ["Stripe", "GA4", "Cloudflare", "Postgres"]
+shared_terms = []
+
+[consolidate]
+overlap_min = 0.80
+overlap_out = "~/.cache/kb/overlap.tsv"
+proposals_dirname = ".proposals"
+max_pairs = 10
+max_source_chars = 24000
+request_timeout_seconds = 120
+# Optional. Unset means report-only: `kb consolidate --propose` refuses and exits 2.
+# Overridable by $KB_LLM_URL and $KB_LLM_MODEL.
+# llm_url = "http://127.0.0.1:8000/v1"
+# llm_model = "your-model-name"
+
+[skills]
+# Per-prompt skill pick (kb/skills.py): SKILL.md descriptions embedded on the
+# CPU, cosine shortlist, one chat call to the lane judge; judge down -> cosine
+# fallback above fallback_min_cosine. The pick line rides the recall hook.
+enabled = true
+roots = [
+  "~/.claude/skills",
+  "~/claude-home/skills",
+  "~/claude-home/skills-library",
+  "~/.claude/plugins/cache/*/*/*/skills",
+  "~/.claude/plugins/marketplaces/*/plugins/*/skills",
+]
+max_depth = 4
+cache = "~/.cache/kb/skills-catalog.json"
+log = "~/.cache/kb/skill-pick-log.tsv"
+log_max_bytes = 204800
+log_keep_lines = 1000
+judge_url = "http://127.0.0.1:8000/v1/chat/completions"
+judge_key_file = "~/.config/kb/lane-api.key"
+judge_model = ""
+judge_timeout = 3.0
+shortlist = 6
+fallback_min_cosine = 0.40
+prompt_max_chars = 2000
+description_max_chars = 400
+
+[code]
+# kb code: per-repo code retrieval. One SQLite per root under index_dir
+# (named by a hash of the root's realpath); never mixed into the prose index.
+# `kb code --index --root PATH` builds one; `kb code "query"` searches the
+# repo that owns the current directory (nearest parent with a .git).
+roots = []
+index_dir = "~/.cache/kb/code"
+exclude = ["*/.git", "*/node_modules", "*/.venv", "*/venv", "*/dist", "*/build", "*/__pycache__", "*/vendor", "*/site-packages", "*/.next", "*/coverage", "*.min.js", "*.min.css", "*.lock"]
+include_ext = [".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cs", ".java", ".go", ".rs", ".rb", ".php", ".kt", ".swift", ".c", ".h", ".cpp", ".hpp", ".cc", ".sql", ".sh", ".ps1", ".vue", ".svelte"]
+max_file_bytes = 1048576
+# A definition longer than this is split into windows; smaller ones are one
+# chunk each (one function, method or class header per chunk).
+max_chunk_lines = 120
+window_lines = 60
+window_overlap = 10
+embed_model = "sentence-transformers/all-MiniLM-L6-v2"
+embed_dim = 384
+# Characters of chunk text embedded after the "path symbol kind" header.
+embed_chars = 1200
+# A query refreshes the index first when it is older than this.
+refresh_after_minutes = 30
+max_hits = 8
+max_bytes = 1200
+max_per_file = 2
+bm25_candidates = 30
+semantic_candidates = 30
+semantic_min_score = 0.25
+rrf_k = 10
+rrf_weight_bm25 = 1.0
+rrf_weight_semantic = 1.5

@@ -1,0 +1,51 @@
+# Ontology schema — the fixed field contract per entity type. Canonical since 2026-09-16.
+# A record has ONLY the fields its type lists. Anything else is history -> the record's `doc:` file or docs/archive, never the record.
+# Links are by id. Every id lives in exactly ONE file: Admin owns the shared types below; a project's own nouns/verbs
+# live in <project>/references/ontology.yaml and link to Admin ids by name (never copy them).
+# Every record carries last-verified (global rule 12). Lint: python3 Admin/tools/ontology_lint.py
+
+types:
+  box:            # a machine
+    required: [id, status, doc, last-verified]
+    fields: [id, os, cpu, ram, gpus, endpoints, services, rules, status, doc, last-verified]
+  service:        # a load-bearing daemon/timer (global rule 8)
+    required: [id, box, unit, load-bearing, last-verified]
+    fields: [id, box, unit, port, owner, load-bearing, status, rules, doc, last-verified]
+  model:          # a weights file or served checkpoint
+    required: [id, kind, box, status, last-verified]
+    fields: [id, kind, path, quant, size, box, served-by, status, rules, doc, last-verified]
+  action:         # a verb: wrapper, tool, ticket kind, or a procedure Claude may run
+    required: [id, target, last-verified]
+    fields: [id, path, target, preconditions, retires, owner, doc, last-verified]
+  project:        # one Claude Code project (Admin = head)
+    required: [id, path, purpose, status, last-verified]
+    fields: [id, path, purpose, memory-store, tracker, ontology, rules, status, doc, last-verified]
+  rule:           # a standing ban or gate that records reference by id
+    required: [id, text, source]
+    fields: [id, text, source, since, doc, last-verified]
+  account:        # a login/route to an external vendor or service (project-owned or shared)
+    required: [id, vendor, owner, last-verified]
+    fields: [id, vendor, owner, route, auth, endpoint, rules, doc, last-verified]
+  asset:          # a thing a project owns or manages: a store, a repo, a data dir, a device, a backup set
+    required: [id, kind, owner, last-verified]
+    fields: [id, kind, path, url, size, owner, box, backup, rules, doc, last-verified]
+  fact:           # a standalone verified fact that is not one of the above; links via `about`
+    required: [id, text, source, last-verified]
+    fields: [id, text, about, source, doc, last-verified]
+
+# Link fields: which record type an id in that field must resolve to
+links:
+  box: {services: service, rules: rule}
+  service: {box: box, rules: rule}
+  model: {box: box, served-by: service, rules: rule}
+  action: {target: [box, service], preconditions: rule, retires: [action, service, model]}
+  project: {rules: rule}
+  account: {owner: project, rules: rule}
+  asset: {owner: project, box: box, rules: rule}
+  fact: {about: [box, service, model, action, project, rule, account, asset]}
+
+# Value conventions
+#   status: live | stopped | parked | retired | unreachable | active
+#   owner: a project id (admin for shared infra)
+#   doc:    the ONE prose file for operating notes/history; read it only when a task needs those notes
+#   last-verified: YYYY-MM-DD, the date a command run or the operator confirmed the record's facts

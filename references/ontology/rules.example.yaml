@@ -1,0 +1,14 @@
+# Ontology: rule records. Rename to rules.yaml. A standing ban or gate that other records reference by id.
+rules:
+- id: no-phi-in-public-copy
+  text: No protected health information in any public page, ad, post, review reply or email draft; a client is named only by business type.
+  source: company compliance policy
+  since: 2026-10-24
+  doc: null
+  last-verified: 2026-10-24
+- id: never-raw-restart-queue
+  text: The delegate queue is restarted only with `delegate restart`; a raw task kill or service restart kills every running ticket.
+  source: docs/delegation.md
+  since: 2026-10-24
+  doc: null
+  last-verified: 2026-10-24

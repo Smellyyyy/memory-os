@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kb-tools"
+version = "1.0.0"
+description = "One SQLite-backed CLI over a markdown knowledge base"
+requires-python = ">=3.11"
+dependencies = ["pyyaml"]
+
+[project.optional-dependencies]
+embed = ["fastembed", "onnxruntime", "numpy"]
+code = ["tree-sitter-language-pack"]
+
+[tool.setuptools]
+packages = ["kb"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q -m 'not slow'"
+markers = ["slow: performance tests, excluded from the default run"]

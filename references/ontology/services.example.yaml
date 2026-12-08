@@ -1,0 +1,22 @@
+# Ontology: service records. Rename to services.yaml. Every load-bearing daemon, timer or scheduled task (rule 8).
+services:
+- id: delegate-queue
+  box: my-laptop
+  unit: delegate-queue
+  port: null
+  owner: admin
+  load-bearing: true
+  status: live
+  rules: [never-raw-restart-queue]
+  doc: docs/delegation.md
+  last-verified: 2026-10-24
+- id: kb-timer
+  box: my-laptop
+  unit: kb.timer
+  port: null
+  owner: admin
+  load-bearing: true
+  status: live
+  rules: []
+  doc: docs/memory.md
+  last-verified: 2026-10-24

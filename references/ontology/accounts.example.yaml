@@ -1,0 +1,12 @@
+# Ontology: account records. Rename to accounts.yaml. How to reach each external vendor or service:
+# route and auth, never the secret itself (secrets live in your key store; the record names it).
+accounts:
+- id: payroll-vendor
+  vendor: ExampleVendor
+  owner: back-office
+  route: web app, operator login; API token in the key store under env.PAYROLL_TOKEN
+  auth: token
+  endpoint: https://api.example-vendor.com/v1
+  rules: []
+  doc: null
+  last-verified: 2026-10-24
