@@ -265,8 +265,9 @@ NO_VNNI_CPUINFO = (
 
 EXPECTED_WARNING = (
     "embedding model 'BAAI/bge-small-en-v1.5' is int8-quantised and this CPU "
-    "has no VNNI; expect ~3 chunks/s. Set index.embed_model to an fp32 model "
-    '(e.g. "BAAI/bge-small-en") for ~10x faster nightly builds; the next '
+    "has no VNNI; expect ~3 chunks/s. Set index.embed_model back to the fp32 "
+    'default "sentence-transformers/all-MiniLM-L6-v2" (measured ~150 chunks/s '
+    "on a CPU without VNNI); the next "
     "'kb index' rebuilds vectors automatically."
 )
 

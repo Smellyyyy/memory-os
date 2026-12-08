@@ -9,6 +9,39 @@ prompt, and one end-session protocol.
 
 This is a template. Every `<ANGLE_BRACKET>` is a placeholder. Fill them per `ADAPT.md`.
 
+## Recall runs on your CPU: check it before you change the model
+
+The knowledge-base index embeds every chunk with a small local model. It needs no GPU, no embedding
+API and no key. The default is `sentence-transformers/all-MiniLM-L6-v2` as fp32 ONNX, about 90 MB,
+downloaded on the first `kb index`. It is fast on every x86 CPU, so a fresh install needs no
+hardware check.
+
+The check matters the moment you pick a different model. An int8-quantised model has a fast path
+only on a CPU with VNNI. Without VNNI the smaller file is the slower one. Measured on a 16-core
+desktop CPU without VNNI, over a real index:
+
+| Model | Build | Chunks per second |
+|---|---|---|
+| `sentence-transformers/all-MiniLM-L6-v2` (default) | fp32 | 154 |
+| `BAAI/bge-small-en` | fp32 | 30 |
+| `BAAI/bge-small-en-v1.5` | int8 | 3.2 |
+
+On that machine the int8 model made a full index build take about 28 minutes. The fp32 default
+does it in 22 seconds, and it also retrieved better on a ten-query probe of a real KB (hit@1 of 9
+against 7 for both bge builds).
+
+See what your CPU has:
+
+    grep -o -m1 -E 'avx512_vnni|avx_vnni' /proc/cpuinfo
+
+No output means no VNNI: keep the default. A match means the int8 `BAAI/bge-small-en-v1.5` is an
+option. It is also 384-dim, so only `embed_model` in `kb.toml` changes.
+
+Nothing switches the model for you. `kb index --status` prints `cpu_vnni` and
+`embed_model_quantised`, and `kb index` warns when an int8 model is set on a CPU without VNNI.
+Changing the model rebuilds every stored vector, so decide before the first build. The full notes
+are in `skills/kb-search/SKILL.md` and `kb-tools/kb.toml.example`.
+
 ## Files here
 
 | Path | What it is |
@@ -51,7 +84,8 @@ file per fact with YAML frontmatter. A fact file holds current state only; histo
 registry records, archives and git. Each store is a git repo. `docs/memory.md`.
 
 **KB recall on every prompt.** `kb-tools` indexes every memory store, registry, tracker and
-CLAUDE.md into one SQLite database (BM25 + embeddings + graph). A `UserPromptSubmit` hook prints up
+CLAUDE.md into one SQLite database (BM25 + embeddings + graph; the embedding model runs on the CPU,
+see the section at the top). A `UserPromptSubmit` hook prints up
 to eight matching file pointers under the prompt; a `PreToolUse` hook on `Agent` does the same for
 every subagent dispatch. A nightly timer reindexes and lints (orphans, dangling links, bloat).
 
@@ -104,7 +138,8 @@ literal.
    there), shelf wherever you chose (start empty; every new playbook goes there).
 5. **Install the knowledge-base index.** Copy `kb-tools/` to `~/kb-tools`, follow the Install
    section of `skills/kb-search/SKILL.md` (venv, `pip install -e '.[embed,code]'`, `kb.toml`, first
-   `kb index`, the hooks, the nightly timer).
+   `kb index`, the hooks, the nightly timer). Keep the default embedding model unless the CPU check
+   at the top of this page says int8 is fast on your machine.
 6. **Wire the hooks.** The `settings.json` block in `ADAPT.md`: recall, agent recall, gate
    dispatcher, PreCompact guard. Restart Claude Code; hooks reach new sessions only. Run
    `python tools/hook_gate_dispatcher.py --selfcheck` and read `selfcheck: OK`.
